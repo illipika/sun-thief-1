@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUN THIEF — I</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0a0a;
+    --fg: #d8d4c8;
+    --dim: #4a4844;
+    --white: #f0ede4;
+    --glitch1: #ff2244;
+    --glitch2: #00ffcc;
+  }
+
+  html { background: var(--bg); }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Share Tech Mono', monospace;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  #scan-lines {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  #noise-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 9998;
+    opacity: 0.035;
+  }
+
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: var(--white);
+    width: 0%;
+    z-index: 10000;
+    transition: width 0.1s linear;
+  }
+
+  #chapter-label {
+    position: fixed;
+    top: 20px; right: 24px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 0.2em;
+    z-index: 1000;
+  }
+
+  #scroll-hint {
+    position: fixed;
+    bottom: 28px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    z-index: 1000;
+    animation: blink 2.4s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }
+
+  .section {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  #s1 { min-height: 100vh; }
+  #s2 { min-height: 150vh; }
+  #s3 { min-height: 120vh; }
+  #s4 { min-height: 150vh; }
+  #s5 { min-height: 100vh; }
+
+  /* === SECTION 1: Full image, static, barely visible === */
+  #s1 .img-wrap {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #s1 img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    filter: brightness(0.3) contrast(1.4) grayscale(1);
+    display: block;
+  }
+
+  #s1 .vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 30%, #0a0a0a 80%);
+  }
+
+  /* === SECTION 2: Image materializes as you scroll === */
+  #s2 {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  #s2-sticky {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #s2-img-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  #s2-img-container img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    filter: brightness(0.15) contrast(2) grayscale(1);
+    display: block;
+  }
+
+  #s2-img-container .reveal-mask {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    transform-origin: right center;
+  }
+
+  #glitch-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 500;
+    opacity: 0;
+  }
+
+  /* === SECTION 3: Split reveal — two figures separate === */
+  #s3 {
+    overflow: hidden;
+  }
+
+  #s3-sticky {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .figure-half {
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .figure-half img {
+    width: 200%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(0.55) contrast(1.6) grayscale(1);
+    display: block;
+  }
+
+  #fig-left { left: 0; }
+  #fig-left img { object-position: left center; margin-left: 0; }
+
+  #fig-right { left: 50%; }
+  #fig-right img { object-position: right center; margin-left: -100%; }
+
+  .gap-line {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 0px;
+    height: 100%;
+    background: var(--bg);
+    transform: translateX(-50%);
+    z-index: 2;
+  }
+
+  /* === SECTION 4: The sun between them — pixelated dot === */
+  #s4 {
+    overflow: hidden;
+  }
+
+  #s4-sticky {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  #sun {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 8px;
+    height: 8px;
+    background: var(--white);
+    z-index: 10;
+    image-rendering: pixelated;
+  }
+
+  #sun-glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 8px;
+    height: 8px;
+    background: transparent;
+    box-shadow: 0 0 0px 0px rgba(240,237,228,0);
+    z-index: 9;
+  }
+
+  #s4 .figure-half img {
+    filter: brightness(0.35) contrast(1.8) grayscale(1);
+  }
+
+  #s4 .gap-line {
+    background: transparent;
+  }
+
+  #s4-overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 0%, rgba(10,10,10,0.7) 60%);
+    z-index: 3;
+  }
+
+  /* === SECTION 5: End / freeze frame === */
+  #s5 {
+    position: relative;
+    overflow: hidden;
+  }
+
+  #s5 img {
+    width: 100%;
+    height: 100vh;
+    object-fit: cover;
+    object-position: center;
+    filter: brightness(0.7) contrast(1.5) grayscale(1);
+    display: block;
+  }
+
+  #s5 .freeze-overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+  }
+
+  #chapter-end {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 15vh;
+    z-index: 5;
+  }
+
+  #chapter-end .chapter-num {
+    font-family: 'VT323', monospace;
+    font-size: clamp(80px, 12vw, 160px);
+    color: var(--white);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    opacity: 0;
+  }
+
+  #chapter-end .next-label {
+    font-size: 10px;
+    letter-spacing: 0.4em;
+    color: var(--dim);
+    margin-top: 12px;
+    opacity: 0;
+  }
+
+  /* === GLITCH ELEMENTS === */
+  .glitch-bar {
+    position: fixed;
+    left: 0;
+    height: 2px;
+    background: var(--glitch1);
+    width: 100%;
+    pointer-events: none;
+    z-index: 9000;
+    opacity: 0;
+    mix-blend-mode: screen;
+  }
+
+  .glitch-bar.teal {
+    background: var(--glitch2);
+  }
+
+  #pixel-grid {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 800;
+    opacity: 0;
+  }
+
+  /* Section scroll wrappers for sticky behavior */
+  #s2-scroll-space { height: 300vh; position: relative; }
+  #s3-scroll-space { height: 250vh; position: relative; }
+  #s4-scroll-space { height: 300vh; position: relative; }
+
+  .section-inner-sticky {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+</style>
+</head>
+<body>
+
+<div id="scan-lines"></div>
+<canvas id="noise-overlay"></canvas>
+<canvas id="glitch-canvas"></canvas>
+<div id="progress-bar"></div>
+<div id="chapter-label">I / VII</div>
+<div id="scroll-hint">SCROLL</div>
+<canvas id="pixel-grid"></canvas>
+
+<div class="glitch-bar" id="gb1" style="top:20%"></div>
+<div class="glitch-bar teal" id="gb2" style="top:60%"></div>
+<div class="glitch-bar" id="gb3" style="top:80%"></div>
+
+<!-- S1: Opening darkness -->
+<div class="section" id="s1">
+  <div class="img-wrap">
+    <img src="sunthief1.png" alt="" id="s1-img">
+    <div class="vignette"></div>
+  </div>
+</div>
+
+<!-- S2: Image materializes from left -->
+<div id="s2-scroll-space">
+  <div class="section-inner-sticky">
+    <div id="s2-img-container">
+      <img src="sunthief1.png" alt="" id="s2-img">
+      <div class="reveal-mask" id="reveal-mask"></div>
+    </div>
+  </div>
+</div>
+
+<!-- S3: Figures separate -->
+<div id="s3-scroll-space">
+  <div class="section-inner-sticky" id="s3-sticky">
+    <div class="figure-half" id="fig-left">
+      <img src="sunthief1.png" alt="">
+    </div>
+    <div class="figure-half" id="fig-right">
+      <img src="sunthief1.png" alt="">
+    </div>
+    <div class="gap-line" id="gap-line"></div>
+  </div>
+</div>
+
+<!-- S4: The sun -->
+<div id="s4-scroll-space">
+  <div class="section-inner-sticky" id="s4-sticky">
+    <div class="figure-half" id="s4-fig-left">
+      <img src="sunthief1.png" alt="" style="filter: brightness(0.3) contrast(1.8) grayscale(1);">
+    </div>
+    <div class="figure-half" id="s4-fig-right">
+      <img src="sunthief1.png" alt="" style="filter: brightness(0.3) contrast(1.8) grayscale(1);">
+    </div>
+    <div id="s4-overlay"></div>
+    <div id="sun"></div>
+    <div id="sun-glow"></div>
+  </div>
+</div>
+
+<!-- S5: Freeze -->
+<div class="section" id="s5">
+  <img src="sunthief1.png" alt="">
+  <div class="freeze-overlay" id="freeze-overlay"></div>
+  <div id="chapter-end">
+    <div class="chapter-num" id="ch-num">I</div>
+    <div class="next-label" id="next-lbl">THE ENCOUNTER</div>
+  </div>
+</div>
+
+<script>
+const totalScroll = () => document.documentElement.scrollHeight - window.innerHeight;
+const progress = () => window.scrollY / totalScroll();
+
+const progressBar = document.getElementById('progress-bar');
+const scrollHint = document.getElementById('scroll-hint');
+const revealMask = document.getElementById('reveal-mask');
+const gapLine = document.getElementById('gap-line');
+const sun = document.getElementById('sun');
+const sunGlow = document.getElementById('sun-glow');
+const s1Img = document.getElementById('s1-img');
+const s2Img = document.getElementById('s2-img');
+const freezeOverlay = document.getElementById('freeze-overlay');
+const chNum = document.getElementById('ch-num');
+const nextLbl = document.getElementById('next-lbl');
+const glitchCanvas = document.getElementById('glitch-canvas');
+const gc = glitchCanvas.getContext('2d');
+const noiseCanvas = document.getElementById('noise-overlay');
+const nc = noiseCanvas.getContext('2d');
+
+// Section scroll spaces for progress tracking
+const s2Space = document.getElementById('s2-scroll-space');
+const s3Space = document.getElementById('s3-scroll-space');
+const s4Space = document.getElementById('s4-scroll-space');
+const s5 = document.getElementById('s5');
+
+function resize() {
+  glitchCanvas.width = window.innerWidth;
+  glitchCanvas.height = window.innerHeight;
+  noiseCanvas.width = window.innerWidth;
+  noiseCanvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+function getSectionProgress(el) {
+  const top = el.getBoundingClientRect().top;
+  const h = el.offsetHeight - window.innerHeight;
+  return Math.max(0, Math.min(1, -top / h));
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function easeInOut(t) { return t < 0.5 ? 2*t*t : -1+(4-2*t)*t; }
+
+// === NOISE ===
+let noiseFrame = 0;
+function drawNoise() {
+  const w = noiseCanvas.width, h = noiseCanvas.height;
+  const id = nc.createImageData(w, h);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = Math.random() * 255;
+    d[i] = d[i+1] = d[i+2] = v;
+    d[i+3] = 9;
+  }
+  nc.putImageData(id, 0, 0);
+}
+
+// === GLITCH BARS ===
+const glitchBars = [
+  document.getElementById('gb1'),
+  document.getElementById('gb2'),
+  document.getElementById('gb3')
+];
+
+let lastGlitchTime = 0;
+function triggerGlitch(intensity) {
+  const now = Date.now();
+  if (now - lastGlitchTime < 200 / intensity) return;
+  lastGlitchTime = now;
+
+  glitchBars.forEach(bar => {
+    const top = Math.random() * 100;
+    bar.style.top = top + '%';
+    bar.style.height = (Math.random() * 3 + 1) + 'px';
+    bar.style.opacity = (Math.random() * intensity).toString();
+    bar.style.transform = `translateX(${(Math.random()-0.5)*30}px)`;
+    bar.style.width = (40 + Math.random() * 60) + '%';
+    bar.style.left = (Math.random() * 30) + '%';
+    setTimeout(() => { bar.style.opacity = '0'; }, 60 + Math.random() * 100);
+  });
+}
+
+// === MAIN SCROLL HANDLER ===
+function onScroll() {
+  const p = progress();
+  progressBar.style.width = (p * 100) + '%';
+
+  if (p > 0.02) scrollHint.style.opacity = '0';
+  else scrollHint.style.opacity = '1';
+
+  // S1: Dim image fades in from black
+  const s1p = clamp(p * 12, 0, 1);
+  s1Img.style.filter = `brightness(${lerp(0, 0.3, s1p)}) contrast(1.4) grayscale(1)`;
+
+  // S2: Image reveals left to right
+  const s2p = easeInOut(clamp(getSectionProgress(s2Space), 0, 1));
+  const maskPercent = 100 - s2p * 100;
+  revealMask.style.clipPath = `inset(0 0 0 ${100 - maskPercent}%)`;
+  revealMask.style.background = '#0a0a0a';
+  revealMask.style.position = 'absolute';
+  revealMask.style.inset = '0';
+  revealMask.style.width = maskPercent + '%';
+  revealMask.style.left = (100 - maskPercent) + '%';
+
+  if (s2p > 0.3 && s2p < 0.9) triggerGlitch(s2p);
+
+  // S2 brightness increases
+  const brightness = lerp(0.15, 0.65, s2p);
+  s2Img.style.filter = `brightness(${brightness}) contrast(${lerp(2, 1.5, s2p)}) grayscale(1)`;
+
+  // S3: Gap widens between figures
+  const s3p = easeInOut(clamp(getSectionProgress(s3Space), 0, 1));
+  const gapWidth = s3p * 120;
+  gapLine.style.width = gapWidth + 'px';
+
+  // Figure shift
+  const figLeft = document.getElementById('fig-left');
+  const figRight = document.getElementById('fig-right');
+  const shift = s3p * 60;
+  figLeft.style.transform = `translateX(-${shift}px)`;
+  figRight.style.transform = `translateX(${shift}px)`;
+
+  if (s3p > 0.2 && s3p < 0.85) triggerGlitch(s3p * 1.5);
+
+  // S4: Sun pulse grows
+  const s4p = easeInOut(clamp(getSectionProgress(s4Space), 0, 1));
+  const sunSize = lerp(8, 80, s4p * s4p);
+  sun.style.width = sunSize + 'px';
+  sun.style.height = sunSize + 'px';
+  const glowSize = sunSize * 3;
+  sunGlow.style.width = glowSize + 'px';
+  sunGlow.style.height = glowSize + 'px';
+  const glowAlpha = s4p * 0.25;
+  sunGlow.style.boxShadow = `0 0 ${glowSize/2}px ${glowSize/4}px rgba(240,237,228,${glowAlpha})`;
+
+  // Figures darken as sun appears
+  const s4Figs = document.querySelectorAll('#s4-fig-left img, #s4-fig-right img');
+  s4Figs.forEach(img => {
+    img.style.filter = `brightness(${lerp(0.3, 0.08, s4p)}) contrast(1.8) grayscale(1)`;
+  });
+
+  // Heavy glitch as sun appears
+  if (s4p > 0.4 && s4p < 0.9) triggerGlitch(s4p * 3);
+
+  // S5: Freeze frame
+  const s5rect = s5.getBoundingClientRect();
+  const s5p = clamp(1 - (s5rect.top / window.innerHeight), 0, 1);
+  const freezeAlpha = clamp(1 - s5p * 2, 0, 1);
+  freezeOverlay.style.opacity = freezeAlpha.toString();
+
+  if (s5p > 0.5) {
+    const textP = clamp((s5p - 0.5) * 3, 0, 1);
+    chNum.style.opacity = textP.toString();
+    nextLbl.style.opacity = (textP * 0.5).toString();
+  }
+}
+
+// === NOISE ANIMATION ===
+function animate() {
+  drawNoise();
+  requestAnimationFrame(animate);
+}
+animate();
+
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+
+// === RANDOM GLITCH FLICKERS ===
+setInterval(() => {
+  const p = progress();
+  if (p > 0.1 && p < 0.95) {
+    if (Math.random() < 0.25) triggerGlitch(0.4 + p);
+  }
+}, 800);
+
+// === CANVAS GLITCH TEAR ===
+let glitchActive = false;
+setInterval(() => {
+  const p = progress();
+  if (p > 0.15 && p < 0.92 && Math.random() < 0.15) {
+    glitchCanvas.style.opacity = '1';
+    glitchActive = true;
+    const w = glitchCanvas.width, h = glitchCanvas.height;
+    gc.clearRect(0, 0, w, h);
+    const numBars = Math.floor(Math.random() * 5) + 2;
+    for (let i = 0; i < numBars; i++) {
+      const y = Math.random() * h;
+      const bh = Math.random() * 8 + 2;
+      const x = (Math.random() - 0.5) * 40;
+      gc.fillStyle = Math.random() > 0.5 ? 'rgba(255,34,68,0.15)' : 'rgba(0,255,204,0.12)';
+      gc.fillRect(x, y, w, bh);
+    }
+    setTimeout(() => {
+      glitchCanvas.style.opacity = '0';
+      gc.clearRect(0, 0, glitchCanvas.width, glitchCanvas.height);
+    }, 80 + Math.random() * 120);
+  }
+}, 600);
+</script>
+</body>
+</html>
